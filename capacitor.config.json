@@ -1,0 +1,1 @@
+{ "appId": "com.kassa.gestion", "appName": "Kassa", "webDir": "dist", "android": { "allowMixedContent": false } }
