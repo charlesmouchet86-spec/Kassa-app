@@ -7,7 +7,7 @@ Pour télécharger un APK de test sans installer Android Studio :
 3. Ouvrez la génération terminée et téléchargez l’artefact **kassa-debug-apk** dans la section **Artifacts**.
 4. Décompressez-le, puis installez `app-debug.apk` sur votre téléphone Android. Il s’agit d’une version de test, pas d’une version destinée au Play Store.
 
-Pour générer l’APK sur votre ordinateur, installez Node.js 24+ et Java 17, puis lancez `npm ci` et `npm run apk`. Le fichier se trouve dans `android/app/build/outputs/apk/debug/app-debug.apk`. Le dossier `android/` est créé automatiquement.
+Pour générer l’APK sur votre ordinateur, installez Node.js 24+ et Java 21, puis lancez `npm ci` et `npm run apk`. Le fichier se trouve dans `android/app/build/outputs/apk/debug/app-debug.apk`. Le dossier `android/` est créé automatiquement.
 
 Pour lancer l’application dans le navigateur : `npm ci`, puis `npm run dev`.
 
