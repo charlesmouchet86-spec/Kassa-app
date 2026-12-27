@@ -1,13 +1,15 @@
-# Kassa — fabriquer l'APK (Android)
+# Kassa — fabriquer et télécharger l'APK Android
 
-Prérequis (une seule fois) : Node.js 18+, Android Studio (avec le SDK Android), Java 17.
+Pour télécharger un APK de test sans installer Android Studio :
 
-1. Dans ce dossier :  `npm install`
-2. Tester dans le navigateur :  `npm run dev`
-3. Ajouter Android (une seule fois) :  `npx cap add android`
-4. Fabriquer l'APK de test :  `npm run apk`
-   → fichier : `android/app/build/outputs/apk/debug/app-debug.apk` (à installer sur le téléphone)
-5. Pour Google Play : ouvrir `android/` dans Android Studio → Build → Generate Signed Bundle (AAB).
+1. Ouvrez le dépôt GitHub et allez dans **Actions**.
+2. Choisissez **Build Android debug APK**, puis **Run workflow** pour lancer une génération manuelle. Une génération est aussi lancée automatiquement après un push sur `main` ou une pull request.
+3. Ouvrez la génération terminée et téléchargez l’artefact **kassa-debug-apk** dans la section **Artifacts**.
+4. Décompressez-le, puis installez `app-debug.apk` sur votre téléphone Android. Il s’agit d’une version de test, pas d’une version destinée au Play Store.
+
+Pour générer l’APK sur votre ordinateur, installez Node.js 24+ et Java 17, puis lancez `npm ci` et `npm run apk`. Le fichier se trouve dans `android/app/build/outputs/apk/debug/app-debug.apk`. Le dossier `android/` est créé automatiquement.
+
+Pour lancer l’application dans le navigateur : `npm ci`, puis `npm run dev`.
 
 ## Avant de publier
 - `src/App.jsx`, en haut : renseigner `CREATOR` (numéros Orange Money / MTN, WhatsApp) et **changer `secret`**.
