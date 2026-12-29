@@ -15,12 +15,13 @@ const PRICE_CUR = "FCFA";     // devise du prix
 const TRIAL_DAYS = 30;        // jours d'essai gratuit (0 = pas d'essai)
 const STORE_KEY = "kassa:v3"; // clé de sauvegarde
 
-/* ───────────── Traductions : [fr, en, es, pt, ar, zh, hi] ───────────── */
+/* ───────────── Traductions : [fr, en, es, pt, ar, zh, hi, de, ja, tr] ───────────── */
 const LANGS = [
   { k: "fr", n: "Français", loc: "fr-FR" }, { k: "en", n: "English", loc: "en-US" },
   { k: "es", n: "Español", loc: "es-ES" }, { k: "pt", n: "Português", loc: "pt-BR" },
   { k: "ar", n: "العربية", loc: "ar-MA" }, { k: "zh", n: "中文", loc: "zh-CN" },
-  { k: "hi", n: "हिन्दी", loc: "hi-IN" },
+  { k: "hi", n: "हिन्दी", loc: "hi-IN" }, { k: "de", n: "Deutsch", loc: "de-DE" },
+  { k: "ja", n: "日本語", loc: "ja-JP" }, { k: "tr", n: "Türkçe", loc: "tr-TR" },
 ];
 const ROWS = [
   ["Aujourd'hui", "Today", "Hoy", "Hoje", "اليوم", "今天", "आज"],
@@ -295,7 +296,7 @@ const ROWS = [
   ["Clients à crédit et fidélité", "Credit customers and loyalty", "Clientes a crédito y fidelidad", "Clientes a prazo e fidelidade", "عملاء الآجل والولاء", "赊账客户与积分", "उधार ग्राहक और लॉयल्टी"],
   ["Salariés avec codes d'accès", "Employees with access codes", "Empleados con códigos de acceso", "Funcionários com códigos de acesso", "موظفون برموز دخول", "员工独立访问密码", "एक्सेस कोड वाले कर्मचारी"],
   ["Rapports et export CSV", "Reports and CSV export", "Informes y exportación CSV", "Relatórios e exportação CSV", "تقارير وتصدير CSV", "报表与 CSV 导出", "रिपोर्ट और CSV निर्यात"],
-  ["7 langues", "7 languages", "7 idiomas", "7 idiomas", "7 لغات", "7种语言", "7 भाषाएँ"],
+  ["10 langues", "10 languages", "10 idiomas", "10 idiomas", "10 لغات", "10种语言", "10 भाषाएँ", "10 Sprachen", "10言語", "10 dil"],
 ];
 const DICT = {};
 ROWS.forEach((r) => { DICT[r[0]] = r; });
@@ -305,7 +306,7 @@ const setLang = (k) => {
   LI = i; LOC = LANGS[i].loc; RTL = LANGS[i].k === "ar";
 };
 const t = (s, v) => {
-  let out = (DICT[s] && DICT[s][LI]) || s;
+  let out = (DICT[s] && DICT[s][LI]) || (DICT[s] && DICT[s][1]) || s;
   if (v) for (const k in v) out = out.split("{" + k + "}").join(v[k]);
   return out;
 };
@@ -359,7 +360,7 @@ const KINDS = [
   { k: "autre", l: "Autre activité", e: "💼", sug: [] },
 ];
 const CURRENCIES = ["FCFA", "EUR", "USD", "CNY", "MAD", "NGN", "GHS", "KES", "INR", "BRL"];
-let METHODS = ["Espèces", "Orange Money", "MTN MoMo", "Autre"];
+let METHODS = ["Espèces", "Orange Money", "MTN MoMo", "Wave", "Airtel Money", "Carte bancaire", "Virement bancaire", "Chèque", "Autre"];
 let SALE_METHODS = [...METHODS, "À crédit"];
 const setAccts_ = (a) => { METHODS = a.map((x) => x.name); SALE_METHODS = [...METHODS, "À crédit"]; };
 const IN_CATS = ["Vente", "Encaissement client", "Apport personnel", "Prêt reçu", "Subvention", "Autre entrée"];
@@ -375,7 +376,10 @@ const PAY_OPTIONS = [
   { k: "Orange Money", e: "🟠", mobile: true },
   { k: "MTN Mobile Money", e: "🟡", mobile: true },
   { k: "Express Union / Wave", e: "📲", mobile: true },
+  { k: "Airtel Money", e: "🔴", mobile: true },
   { k: "Carte bancaire", e: "💳", mobile: false },
+  { k: "Virement bancaire", e: "🏦", mobile: false },
+  { k: "Chèque", e: "🧾", mobile: false },
 ];
 const Back = (p) => (RTL ? <ChevronRight {...p} /> : <ChevronLeft {...p} />);
 const Fwd = (p) => (RTL ? <ChevronLeft {...p} /> : <ChevronRight {...p} />);
@@ -1369,6 +1373,10 @@ const CREATOR = {
   accounts: [                                     // numéros qui reçoivent les 12 700 FCFA / an
     { k: "Orange Money", num: "" },
     { k: "MTN MoMo", num: "" },
+    { k: "Wave", num: "" },
+    { k: "Airtel Money", num: "" },
+    { k: "Carte bancaire", num: "" },
+    { k: "Virement bancaire", num: "" },
   ],
   secret: "KASSA-CREATEUR-2026-A-CHANGER",       // phrase secrète : génère les codes d'activation
 };
@@ -2685,7 +2693,7 @@ function Abonnement({ d, onActivate, deviceId, forced }) {
   const priceTxt = `${fmt(PRICE)} ${PRICE_CUR}`;
   const statusTxt = st.s === "active" ? `✅ ${t("Actif jusqu'au {date}", { date: dstr(sub.paidUntil, { day: "numeric", month: "long", year: "numeric" }) })}`
     : st.s === "trial" ? `🎁 ${t("Essai gratuit : {n} jour(s) restant(s)", { n: st.left })}` : `⛔ ${t("Essai terminé. Abonnez-vous pour continuer.")}`;
-  const perks = ["Ventes, caisse et stock illimités", "Comptes, dépôts et retraits", "Devis, factures imprimables", "Comptabilité OHADA automatique", "Assistant IA et aide au pilotage", "Salariés avec accès personnalisés", "7 langues"];
+  const perks = ["Ventes, caisse et stock illimités", "Comptes, dépôts et retraits", "Devis, factures imprimables", "Comptabilité OHADA automatique", "Assistant IA et aide au pilotage", "Salariés avec accès personnalisés", "10 langues"];
   const proof = t("Bonjour {n}, j'ai payé ma cotisation annuelle Kassa ({amt}). Référence : {ref}.", { n: CREATOR.name, amt: priceTxt, ref });
   const unlocked = pass === CREATOR.secret;
   const validate = () => { if (onActivate(code.trim(), ref)) { setCode(""); setErr(false); } else setErr(true); };
