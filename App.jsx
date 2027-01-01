@@ -1598,6 +1598,7 @@ const MODS = [
   { k: "temps", g: "rh", l: "Temps de travail", i: Clock, kw: "heures temps travail pointage" },
   { k: "absences", g: "rh", l: "Absences", i: UserX, kw: "absence congé maladie" },
   { k: "paie", g: "rh", l: "Paiements du personnel", i: Coins, kw: "paiement paie salaire net retenue" },
+  { k: "createur", g: "admin", l: "Tableau de bord créateur", i: ShieldCheck, kw: "créateur tableau de bord abonnements activations revenus", admin: true },
   { k: "utilisateurs", g: "admin", l: "Utilisateurs", i: Users, kw: "utilisateur accès droits code salarié", admin: true },
   { k: "parametres", g: "admin", l: "Paramètres", i: Cog, kw: "paramètres langue devise réglages", admin: true },
   { k: "abonnement", g: "admin", l: "Mon abonnement", i: CreditCard, kw: "abonnement cotisation créateur paiement annuel", admin: true },
@@ -2750,6 +2751,94 @@ function Abonnement({ d, onActivate, deviceId, forced }) {
   );
 }
 
+/* ───────────── Tableau de bord du créateur ───────────── */
+function CreatorDashboard({ d, deviceId }) {
+  const [pass, setPass] = useState("");
+  const [ref, setRef] = useState("");
+  const unlocked = pass === CREATOR.secret;
+  const st = subStatus(d.sub);
+  const history = d.sub.history || [];
+  const revenue = history.length * PRICE;
+  const configured = CREATOR.accounts.filter((a) => a.num).length;
+  const statusLabel = st.s === "active"
+    ? t("Abonnement actif")
+    : st.s === "trial"
+      ? t("Essai gratuit")
+      : t("Abonnement expiré");
+  const copy = async (text) => {
+    try { await navigator.clipboard.writeText(text); } catch (e) { /* ignoré */ }
+  };
+
+  return (
+    <div>
+      <PageHead title={t("Tableau de bord créateur")} sub={CREATOR.name} />
+      <div className="px-4 space-y-4">
+        <div className="rounded-2xl p-4" style={cardStyle}>
+          <p className="font-bold mb-3 flex items-center gap-2" style={{ color: C.ink }}><ShieldCheck size={18} color={C.gold} /> {t("Accès créateur")}</p>
+          <Field label={t("Phrase secrète du créateur")}><input type="password" className={inputCls} style={inputStyle} value={pass} onChange={(e) => setPass(e.target.value)} /></Field>
+          {!unlocked && <p className="text-xs mt-2" style={{ color: C.muted }}>{t("La connexion secrète protège les outils de génération des codes.")}</p>}
+        </div>
+
+        {unlocked && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl p-4" style={cardStyle}><p className="text-xs" style={{ color: C.muted }}>{t("Activations")}</p><p className="text-3xl font-black mt-1" style={{ color: C.green }}>{history.length}</p></div>
+              <div className="rounded-2xl p-4" style={cardStyle}><p className="text-xs" style={{ color: C.muted }}>{t("Revenus estimés")}</p><p className="text-xl font-black mt-2" dir="ltr" style={{ color: C.green }}>{fmt(revenue)} {PRICE_CUR}</p></div>
+              <div className="rounded-2xl p-4" style={cardStyle}><p className="text-xs" style={{ color: C.muted }}>{t("Statut")}</p><p className="text-sm font-bold mt-2" style={{ color: st.s === "expired" ? C.red : C.green }}>{statusLabel}</p></div>
+              <div className="rounded-2xl p-4" style={cardStyle}><p className="text-xs" style={{ color: C.muted }}>{t("Comptes configurés")}</p><p className="text-2xl font-black mt-1" style={{ color: C.blue }}>{configured}/{CREATOR.accounts.length}</p></div>
+            </div>
+
+            <div className="rounded-2xl p-4" style={cardStyle}>
+              <p className="font-bold mb-3" style={{ color: C.ink }}>{t("Générer un code d'activation")}</p>
+              <Field label={t("Référence du paiement")}>
+                <input dir="ltr" className={inputCls + " uppercase"} style={inputStyle} value={ref} onChange={(e) => setRef(e.target.value.trim().toUpperCase())} placeholder={`${deviceId}-1`} />
+              </Field>
+              {ref.length >= 3 ? (
+                <button onClick={() => copy(activationCode(ref))} className="w-full mt-3 rounded-xl p-4 text-center" style={{ background: C.green + "15" }}>
+                  <p className="text-xs" style={{ color: C.muted }}>{t("Code à envoyer au cotisant — touchez pour copier")}</p>
+                  <p className="text-3xl font-black tracking-widest mt-1" dir="ltr" style={{ color: C.green }}>{activationCode(ref)}</p>
+                </button>
+              ) : (
+                <p className="text-xs mt-2" style={{ color: C.muted }}>{t("Saisissez la référence indiquée dans la preuve de paiement.")}</p>
+              )}
+            </div>
+
+            <div className="rounded-2xl p-4" style={cardStyle}>
+              <p className="font-bold mb-3" style={{ color: C.ink }}>{t("Appareil actuel")}</p>
+              <button onClick={() => copy(deviceId)} className="w-full flex items-center justify-between rounded-xl px-3 py-3" style={{ background: C.bg }}>
+                <span className="text-sm" style={{ color: C.muted }}>{t("Identifiant")}</span>
+                <b dir="ltr" style={{ color: C.ink }}>{deviceId}</b>
+              </button>
+              {d.sub.paidUntil && <p className="text-xs mt-3" style={{ color: C.muted }}>{t("Abonnement actif jusqu'au")} <b dir="ltr" style={{ color: C.ink }}>{dstr(d.sub.paidUntil, { day: "numeric", month: "long", year: "numeric" })}</b></p>}
+              <p className="text-xs mt-2" style={{ color: C.muted }}>{t("Référence suggérée")} : <b dir="ltr" style={{ color: C.ink }}>{deviceId}-{history.length + 1}</b></p>
+            </div>
+
+            <div className="rounded-2xl px-4" style={cardStyle}>
+              <p className="font-bold py-4" style={{ color: C.ink }}>{t("Historique des activations")}</p>
+              {history.length ? history.map((h) => (
+                <div key={h.id} className="flex items-center justify-between border-t py-3" style={{ borderColor: C.line }}>
+                  <div><p className="text-sm font-semibold" style={{ color: C.ink }}>{t(h.method)}</p><p className="text-xs" style={{ color: C.muted }}>{relDay(h.date)}</p></div>
+                  <b dir="ltr" style={{ color: C.green }}>{fmt(PRICE)} {PRICE_CUR}</b>
+                </div>
+              )) : <p className="text-sm pb-4" style={{ color: C.muted }}>{t("Aucune activation enregistrée sur cet appareil.")}</p>}
+            </div>
+
+            <div className="rounded-2xl p-4" style={cardStyle}>
+              <p className="font-bold mb-3" style={{ color: C.ink }}>{t("Comptes de paiement")}</p>
+              {CREATOR.accounts.map((a) => (
+                <div key={a.k} className="flex justify-between gap-3 py-2 text-sm">
+                  <span style={{ color: C.muted }}>{t(a.k)}</span>
+                  <b dir="ltr" className="text-end" style={{ color: a.num ? C.green : C.red }}>{a.num || t("À renseigner")}</b>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ───────────── Menu latéral (comme sur la photo) ───────────── */
 function SideMenu({ cfg, isAdmin, name, allowed, hidden, tab, go, onLock, onClose, wide, openG, setOpenG }) {
   const [q, setQ] = useState("");
@@ -3133,6 +3222,7 @@ export default function App() {
       case "agenda": return <Agenda d={data} open={setSheet} onToggle={(id) => setEvents((a) => a.map((e) => (e.id === id ? { ...e, done: !e.done } : e)))} onDel={(id) => setEvents((a) => a.filter((e) => e.id !== id))} />;
       case "rapports": return <Rapports d={data} open={setSheet} back={back} />;
       case "abonnement": return <Abonnement d={data} onActivate={activate} deviceId={deviceId} forced={expired} />;
+      case "createur": return isAdmin ? <CreatorDashboard d={data} deviceId={deviceId} /> : null;
       case "parametres": return <SettingsView d={data} lang={lang} onLang={onLangPick} back={back} onSave={saveSettings} onReset={resetAll} usedCodes={employees.map((e) => e.code)} />;
       case "perso": return <Perso pref={pref} setPref={setPref} allowed={allowed} lang={lang} onLang={onLangPick} />;
       case "guide": return <Guide />;
