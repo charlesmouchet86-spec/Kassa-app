@@ -1369,6 +1369,8 @@ function SettingsView({ d, lang, onLang, back, onSave, onReset, usedCodes }) {
 /* ───────────── Compte du créateur (cotisation annuelle) — À REMPLIR ───────────── */
 const CREATOR = {
   name: "Ndji Engolo Charles Mouchet",
+  activationAmount: PRICE,
+  activationCurrency: PRICE_CUR,
   whatsapp: "",                                   // ex. "237677000000" (sans + ni espace)
   accounts: [                                     // numéros qui reçoivent les 12 700 FCFA / an
     { k: "Orange Money", num: "" },
@@ -2731,7 +2733,11 @@ function Abonnement({ d, onActivate, deviceId, forced }) {
         {sub.history.length > 0 && (
           <>
             <p className="font-bold mt-5 mb-2" style={{ color: C.ink }}>{t("Historique")}</p>
-            <div className="rounded-2xl px-4" style={cardStyle}>{sub.history.map((h) => <div key={h.id} className="flex justify-between py-3 border-b last:border-0" style={{ borderColor: C.line }}><div><p className="text-sm font-semibold" style={{ color: C.ink }}>{t(h.method)}</p><p className="text-xs" style={{ color: C.muted }}>{relDay(h.date)}</p></div><b style={{ color: C.green }} dir="ltr">{priceTxt}</b></div>)}</div>
+            <div className="rounded-2xl px-4" style={cardStyle}>{sub.history.map((h) => {
+              const amount = Number(h.amount || CREATOR.activationAmount || PRICE);
+              const currency = h.currency || CREATOR.activationCurrency || PRICE_CUR;
+              return <div key={h.id} className="flex justify-between py-3 border-b last:border-0" style={{ borderColor: C.line }}><div><p className="text-sm font-semibold" style={{ color: C.ink }}>{t(h.method)}</p><p className="text-xs" style={{ color: C.muted }}>{relDay(h.date)}</p></div><b style={{ color: C.green }} dir="ltr">{fmt(amount)} {currency}</b></div>;
+            })}</div>
           </>
         )}
         <button className="text-xs mt-6 underline" style={{ color: C.muted }} onClick={() => setOpen(!open)}>{t("Espace créateur")}</button>
@@ -2758,7 +2764,7 @@ function CreatorDashboard({ d, deviceId }) {
   const unlocked = pass === CREATOR.secret;
   const st = subStatus(d.sub);
   const history = d.sub.history || [];
-  const revenue = history.length * PRICE;
+  const revenue = history.reduce((sum, h) => sum + Number(h.amount || CREATOR.activationAmount || PRICE), 0);
   const configured = CREATOR.accounts.filter((a) => a.num).length;
   const statusLabel = st.s === "active"
     ? t("Abonnement actif")
@@ -2815,12 +2821,16 @@ function CreatorDashboard({ d, deviceId }) {
 
             <div className="rounded-2xl px-4" style={cardStyle}>
               <p className="font-bold py-4" style={{ color: C.ink }}>{t("Historique des activations")}</p>
-              {history.length ? history.map((h) => (
-                <div key={h.id} className="flex items-center justify-between border-t py-3" style={{ borderColor: C.line }}>
-                  <div><p className="text-sm font-semibold" style={{ color: C.ink }}>{t(h.method)}</p><p className="text-xs" style={{ color: C.muted }}>{relDay(h.date)}</p></div>
-                  <b dir="ltr" style={{ color: C.green }}>{fmt(PRICE)} {PRICE_CUR}</b>
-                </div>
-              )) : <p className="text-sm pb-4" style={{ color: C.muted }}>{t("Aucune activation enregistrée sur cet appareil.")}</p>}
+              {history.length ? history.map((h) => {
+                const amount = Number(h.amount || CREATOR.activationAmount || PRICE);
+                const currency = h.currency || CREATOR.activationCurrency || PRICE_CUR;
+                return (
+                  <div key={h.id} className="flex items-center justify-between border-t py-3" style={{ borderColor: C.line }}>
+                    <div><p className="text-sm font-semibold" style={{ color: C.ink }}>{t(h.method)}</p><p className="text-xs" style={{ color: C.muted }}>{relDay(h.date)}</p></div>
+                    <b dir="ltr" style={{ color: C.green }}>{fmt(amount)} {currency}</b>
+                  </div>
+                );
+              }) : <p className="text-sm pb-4" style={{ color: C.muted }}>{t("Aucune activation enregistrée sur cet appareil.")}</p>}
             </div>
 
             <div className="rounded-2xl p-4" style={cardStyle}>
@@ -2969,7 +2979,16 @@ export default function App() {
           const s = JSON.parse(raw);
           setLangState(s.lang || "fr"); setAdminCode(s.adminCode); setCfg({ ...EMPTY_CFG, ...s.cfg }); setProducts(s.products || []);
           setSales(s.sales || []); setTxs(s.txs || []); setSuppliers(s.suppliers || []); setEmployees(s.employees || []);
-          setEvents(s.events || []); setClients(s.clients || []); setSeq(s.seq || 0); setSub(s.sub || EMPTY_SUB());
+          setEvents(s.events || []); setClients(s.clients || []); setSeq(s.seq || 0);
+          const savedSub = s.sub || EMPTY_SUB();
+          setSub({
+            ...savedSub,
+            history: (savedSub.history || []).map((h) => ({
+              ...h,
+              amount: Number(h.amount || CREATOR.activationAmount),
+              currency: h.currency || CREATOR.activationCurrency,
+            })),
+          });
           setAccts(s.accts && s.accts.length ? s.accts : DEFAULT_ACCTS); setMoves(s.moves || []); setRegs({ ...EMPTY_REGS, ...(s.regs || {}) });
           setCnt(s.cnt || {}); setPrefs(s.prefs || {}); setDeviceId(s.deviceId || uid().toUpperCase());
           if (s.adminCode) setPhase("lock");
@@ -3072,7 +3091,18 @@ export default function App() {
   const activate = (code, ref) => {
     if (code !== activationCode(ref)) return false;
     const td = today();
-    setSub((s) => ({ ...s, paidUntil: addYear(s.paidUntil && s.paidUntil > td ? s.paidUntil : td), history: [{ id: uid(), date: td, method: "Code créateur" }, ...s.history] }));
+    setSub((s) => ({
+      ...s,
+      paidUntil: addYear(s.paidUntil && s.paidUntil > td ? s.paidUntil : td),
+      history: [{
+        id: uid(),
+        date: td,
+        method: "Code créateur",
+        ref,
+        amount: CREATOR.activationAmount,
+        currency: CREATOR.activationCurrency,
+      }, ...s.history],
+    }));
     notify(t("Abonnement activé ✅")); return true;
   };
 
